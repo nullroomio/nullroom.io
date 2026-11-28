@@ -48,6 +48,11 @@ jobs:
           path: ~/.cache/selenium
           key: selenium-${{ runner.os }}-chrome-156
 
+      # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs for any
+      # Chrome outside /opt/google/chrome, so the downloaded 156 exits on start.
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Run system tests
         run: bin/rails test:system
 
