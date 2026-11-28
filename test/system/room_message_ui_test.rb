@@ -24,7 +24,7 @@ class RoomMessageUiTest < ApplicationSystemTestCase
           isSent: false
         })
 
-        const bubbles = Array.from(document.querySelectorAll("[data-room-target='messagesContainer'] > div"))
+        const bubbles = Array.from(document.querySelectorAll("[data-room-target='messagesContainer'] > div:not([data-room-target])"))
         const timestamps = bubbles.map((bubble) => {
           const firstChild = bubble.firstElementChild
           return firstChild ? firstChild.textContent : null

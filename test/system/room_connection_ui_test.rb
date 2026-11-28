@@ -21,7 +21,7 @@ class RoomConnectionUiTest < ApplicationSystemTestCase
         roomController.qrModalTarget.classList.remove("hidden")
         handshakeController.phraseDisplayTarget.classList.remove("hidden")
 
-        roomController.updateStatus(true, "connected")
+        roomController.updateStatus("direct")
 
         return {
           inviteHidden: roomController.inviteSectionTarget.classList.contains("hidden"),
