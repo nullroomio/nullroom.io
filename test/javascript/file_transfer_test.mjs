@@ -7,13 +7,13 @@
  *    lies about size/totalChunks or sends oversized frames)
  *  - still completes a normal in-memory transfer
  *
- * Run: node --test test/javascript/file_transfer_test.mjs
+ * Run: node --import ./test/javascript/support/setup.mjs --test test/javascript/file_transfer_test.mjs
  */
 
 import { strict as assert } from "node:assert"
 import { test, describe } from "node:test"
 
-import { FileTransferReceiver } from "../../app/javascript/modules/file_transfer.js"
+import { FileTransferReceiver } from "modules/file_transfer"
 
 const CHUNK_SIZE = 65_536
 const identityDecrypt = async (buf) => buf

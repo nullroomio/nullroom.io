@@ -12,7 +12,7 @@ CI.run do
   step "Tests: Seeds", "env RAILS_ENV=test bin/rails db:seed:replant"
 
   step "Tests: System", "bin/rails test:system"
-  step "Tests: JS", "node --test test/javascript/*.mjs"
+  step "Tests: JS", "node --import ./test/javascript/support/setup.mjs --test test/javascript/*_test.mjs"
 
   # Optional: set a green GitHub commit status to unblock PR merge.
   # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.

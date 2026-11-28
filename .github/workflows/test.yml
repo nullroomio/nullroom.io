@@ -76,4 +76,4 @@ jobs:
           node-version: "24"
 
       - name: Run JS tests
-        run: node --test test/javascript/*.mjs
+        run: node --import ./test/javascript/support/setup.mjs --test test/javascript/*_test.mjs

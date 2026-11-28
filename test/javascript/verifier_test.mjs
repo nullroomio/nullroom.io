@@ -1,145 +1,152 @@
 /**
- * Unit tests for the Integrity Verifier
+ * Unit tests for the integrity verifier (utils/verifier.js), which compares the
+ * page's importmap against the Propshaft manifest embedded at render time.
  *
- * Tests the importmap-vs-manifest comparison logic using plain objects
- * (no DOM dependency). Mirrors the core algorithm from utils/verifier.js.
- *
- * Run: node test/javascript/verifier_test.mjs
+ * Run: node --import ./test/javascript/support/setup.mjs --test test/javascript/verifier_test.mjs
  */
 
 import { strict as assert } from "node:assert"
-import { test, describe } from "node:test"
+import { test, describe, afterEach } from "node:test"
 
-// ─── Inline the core verification logic (mirrors utils/verifier.js) ───
+import { runIntegrityCheck } from "utils/verifier"
 
-function runIntegrityCheck(manifest, importmap, sha = "dev") {
-  if (!manifest || !importmap) {
-    return { isConsistent: false, matches: 0, total: 0, sha, error: "missing-elements" }
+const originalDocument = globalThis.document
+
+// The parts of the page runIntegrityCheck reads: the #integrity-manifest
+// script, the importmap script and <html data-commit-sha>.
+function renderPage({ manifest, importmap, sha } = {}) {
+  globalThis.document = {
+    documentElement: { dataset: sha ? { commitSha: sha } : {} },
+    getElementById(id) {
+      if (id !== "integrity-manifest" || manifest === undefined) return null
+      return { textContent: JSON.stringify(manifest) }
+    },
+    querySelector(selector) {
+      if (selector !== 'script[type="importmap"]' || importmap === undefined) return null
+      return { textContent: JSON.stringify(importmap) }
+    }
   }
-
-  const imports = importmap.imports || {}
-
-  const knownDigests = new Set()
-  for (const entry of Object.values(manifest)) {
-    if (entry.digested_path) knownDigests.add(entry.digested_path)
-  }
-
-  let matches = 0
-  let total = 0
-
-  for (const [, assetPath] of Object.entries(imports)) {
-    const filename = assetPath.replace(/^\/assets\//, "")
-    total++
-    if (knownDigests.has(filename)) matches++
-  }
-
-  return { isConsistent: matches === total, matches, total, sha }
 }
+
+afterEach(() => {
+  globalThis.document = originalDocument
+})
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 describe("runIntegrityCheck", () => {
-  test("returns consistent when all imports match manifest", () => {
-    const manifest = {
-      "application.js": { digested_path: "application-abc123.js", integrity: null },
-      "controllers/room_controller.js": { digested_path: "controllers/room_controller-def456.js", integrity: null },
-      "mlkem.js": { digested_path: "mlkem-789abc.js", integrity: null }
-    }
-    const importmap = {
-      imports: {
-        "application": "/assets/application-abc123.js",
-        "controllers/room_controller": "/assets/controllers/room_controller-def456.js",
-        "mlkem": "/assets/mlkem-789abc.js"
+  test("is consistent when every import matches the manifest", () => {
+    renderPage({
+      sha: "a".repeat(40),
+      manifest: {
+        "application.js": { digested_path: "application-abc123.js", integrity: null },
+        "controllers/room_controller.js": { digested_path: "controllers/room_controller-def456.js", integrity: null },
+        "mlkem.js": { digested_path: "mlkem-789abc.js", integrity: null }
+      },
+      importmap: {
+        imports: {
+          "application": "/assets/application-abc123.js",
+          "controllers/room_controller": "/assets/controllers/room_controller-def456.js",
+          "mlkem": "/assets/mlkem-789abc.js"
+        }
       }
-    }
+    })
 
-    const result = runIntegrityCheck(manifest, importmap, "a".repeat(40))
-
-    assert.equal(result.isConsistent, true)
-    assert.equal(result.matches, 3)
-    assert.equal(result.total, 3)
-    assert.equal(result.sha, "a".repeat(40))
+    assert.deepEqual(runIntegrityCheck(), { isConsistent: true, matches: 3, total: 3, sha: "a".repeat(40) })
   })
 
-  test("detects mismatch when digest differs", () => {
-    const manifest = {
-      "application.js": { digested_path: "application-abc123.js", integrity: null }
-    }
-    const importmap = {
-      imports: {
-        "application": "/assets/application-TAMPERED.js"
-      }
-    }
+  test("detects an import whose digest differs", () => {
+    renderPage({
+      manifest: { "application.js": { digested_path: "application-abc123.js" } },
+      importmap: { imports: { "application": "/assets/application-TAMPERED.js" } }
+    })
 
-    const result = runIntegrityCheck(manifest, importmap)
+    const result = runIntegrityCheck()
 
     assert.equal(result.isConsistent, false)
     assert.equal(result.matches, 0)
     assert.equal(result.total, 1)
   })
 
-  test("handles partial matches correctly", () => {
-    const manifest = {
-      "application.js": { digested_path: "application-abc123.js", integrity: null },
-      "mlkem.js": { digested_path: "mlkem-789abc.js", integrity: null }
-    }
-    const importmap = {
-      imports: {
-        "application": "/assets/application-abc123.js",
-        "mlkem": "/assets/mlkem-WRONG.js"
+  test("detects an import that isn't in the manifest at all", () => {
+    renderPage({
+      manifest: { "application.js": { digested_path: "application-abc123.js" } },
+      importmap: {
+        imports: {
+          "application": "/assets/application-abc123.js",
+          "injected": "https://evil.example/injected.js"
+        }
       }
-    }
+    })
 
-    const result = runIntegrityCheck(manifest, importmap)
+    const result = runIntegrityCheck()
 
     assert.equal(result.isConsistent, false)
     assert.equal(result.matches, 1)
     assert.equal(result.total, 2)
   })
 
-  test("returns error when manifest is null", () => {
-    const importmap = { imports: { "application": "/assets/application-abc123.js" } }
-    const result = runIntegrityCheck(null, importmap)
+  test("counts partial matches", () => {
+    renderPage({
+      manifest: {
+        "application.js": { digested_path: "application-abc123.js" },
+        "mlkem.js": { digested_path: "mlkem-789abc.js" }
+      },
+      importmap: {
+        imports: {
+          "application": "/assets/application-abc123.js",
+          "mlkem": "/assets/mlkem-WRONG.js"
+        }
+      }
+    })
+
+    const result = runIntegrityCheck()
+
+    assert.equal(result.isConsistent, false)
+    assert.equal(result.matches, 1)
+    assert.equal(result.total, 2)
+  })
+
+  test("reports missing elements when the manifest is absent", () => {
+    renderPage({ importmap: { imports: { "application": "/assets/application-abc123.js" } } })
+
+    assert.deepEqual(runIntegrityCheck(), {
+      isConsistent: false, matches: 0, total: 0, sha: "dev", error: "missing-elements"
+    })
+  })
+
+  test("reports missing elements when the importmap is absent", () => {
+    renderPage({ manifest: { "application.js": { digested_path: "application-abc123.js" } } })
+
+    const result = runIntegrityCheck()
 
     assert.equal(result.isConsistent, false)
     assert.equal(result.error, "missing-elements")
   })
 
-  test("returns error when importmap is null", () => {
-    const manifest = { "application.js": { digested_path: "application-abc123.js" } }
-    const result = runIntegrityCheck(manifest, null)
+  test("is consistent with an empty manifest and no imports", () => {
+    renderPage({ manifest: {}, importmap: { imports: {} } })
 
-    assert.equal(result.isConsistent, false)
-    assert.equal(result.error, "missing-elements")
+    assert.deepEqual(runIntegrityCheck(), { isConsistent: true, matches: 0, total: 0, sha: "dev" })
   })
 
-  test("returns consistent with empty manifest and no imports", () => {
-    const result = runIntegrityCheck({}, { imports: {} })
+  test("treats an importmap without imports as empty", () => {
+    renderPage({ manifest: {}, importmap: {} })
 
-    assert.equal(result.isConsistent, true)
-    assert.equal(result.matches, 0)
-    assert.equal(result.total, 0)
+    assert.equal(runIntegrityCheck().total, 0)
   })
 
-  test("defaults SHA to dev", () => {
-    const result = runIntegrityCheck({}, { imports: {} })
-    assert.equal(result.sha, "dev")
-  })
-
-  test("strips /assets/ prefix correctly for nested paths", () => {
-    const manifest = {
-      "controllers/landing_controller.js": {
-        digested_path: "controllers/landing_controller-1e9a8ad2.js",
-        integrity: null
+  test("strips the /assets/ prefix for nested paths", () => {
+    renderPage({
+      manifest: {
+        "controllers/landing_controller.js": { digested_path: "controllers/landing_controller-1e9a8ad2.js" }
+      },
+      importmap: {
+        imports: { "controllers/landing_controller": "/assets/controllers/landing_controller-1e9a8ad2.js" }
       }
-    }
-    const importmap = {
-      imports: {
-        "controllers/landing_controller": "/assets/controllers/landing_controller-1e9a8ad2.js"
-      }
-    }
+    })
 
-    const result = runIntegrityCheck(manifest, importmap)
+    const result = runIntegrityCheck()
 
     assert.equal(result.isConsistent, true)
     assert.equal(result.matches, 1)

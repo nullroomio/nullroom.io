@@ -1,55 +1,69 @@
 /**
- * Unit tests for PeerConnection.detectConnectionType()
+ * Unit tests for modules/peer_connection.js, run against a fake RTCPeerConnection.
  *
- * Verifies that relay detection checks BOTH local and remote candidates.
- *
- * Run: node test/javascript/peer_connection_test.mjs
+ * Run: node --import ./test/javascript/support/setup.mjs --test test/javascript/peer_connection_test.mjs
  */
 
 import { strict as assert } from "node:assert"
-import { test, describe } from "node:test"
+import { test, describe, beforeEach } from "node:test"
 
-// ─── Minimal stub of detectConnectionType logic (mirrors peer_connection.js) ───
+import { PeerConnection } from "modules/peer_connection"
 
-function detectConnectionType(statsMap) {
-  let activePairId = null
+// ─── Fake WebRTC ───
 
-  statsMap.forEach(report => {
-    if (report.type === "transport" && report.selectedCandidatePairId) {
-      activePairId = report.selectedCandidatePairId
-    }
-  })
-
-  if (!activePairId) {
-    statsMap.forEach(report => {
-      if (report.type === "candidate-pair" && report.state === "succeeded" && report.nominated) {
-        activePairId = report.id
-      }
-    })
+class FakeDataChannel {
+  constructor(label) {
+    this.label = label
+    this.readyState = "connecting"
+    this.sent = []
+    this.closed = false
   }
 
-  if (!activePairId) return "relay"  // conservative: apply relay limit on stats failure
-
-  const pair = statsMap.get(activePairId)
-  if (!pair) return "relay"  // conservative fallback
-
-  const localCandidate = statsMap.get(pair.localCandidateId)
-  const remoteCandidate = statsMap.get(pair.remoteCandidateId)
-
-  const localType = localCandidate && localCandidate.candidateType
-  const remoteType = remoteCandidate && remoteCandidate.candidateType
-
-  return (localType === "relay" || remoteType === "relay") ? "relay" : "direct"
+  send(data) { this.sent.push(data) }
+  close() { this.closed = true }
 }
 
-// ─── Helper: build a fake stats Map ───
+class FakeRTCPeerConnection {
+  constructor(config) {
+    this.config = config
+    this.channels = []
+    this.addedCandidates = []
+    this.remoteDescription = null
+    this.localDescription = null
+    this.connectionState = "new"
+    this.stats = new Map()
+    this.closed = false
+  }
 
+  createDataChannel(label) {
+    const channel = new FakeDataChannel(label)
+    this.channels.push(channel)
+    return channel
+  }
+
+  async createOffer() { return { type: "offer", sdp: "fake-offer" } }
+  async createAnswer() { return { type: "answer", sdp: "fake-answer" } }
+  async setLocalDescription(description) { this.localDescription = description }
+  async setRemoteDescription(description) { this.remoteDescription = description }
+  async addIceCandidate(candidate) { this.addedCandidates.push(candidate) }
+  async getStats() { return this.stats }
+  close() { this.closed = true }
+}
+
+globalThis.RTCPeerConnection = FakeRTCPeerConnection
+globalThis.RTCSessionDescription = class { constructor(init) { Object.assign(this, init) } }
+globalThis.RTCIceCandidate = class { constructor(init) { Object.assign(this, init) } }
+
+function collect(peer, event) {
+  const received = []
+  peer.on(event, (data) => received.push(data))
+  return received
+}
+
+// A stats report whose selected candidate pair has these candidate types.
 function buildStats({ localType, remoteType }) {
   const map = new Map()
-  map.set("transport-0", {
-    type: "transport",
-    selectedCandidatePairId: "pair-0"
-  })
+  map.set("transport-0", { type: "transport", selectedCandidatePairId: "pair-0" })
   map.set("pair-0", {
     type: "candidate-pair",
     state: "succeeded",
@@ -65,51 +79,47 @@ function buildStats({ localType, remoteType }) {
 // ─── Tests ───
 
 describe("detectConnectionType", () => {
-  test("both host → direct", () => {
-    const stats = buildStats({ localType: "host", remoteType: "host" })
-    assert.equal(detectConnectionType(stats), "direct")
+  let peer
+
+  beforeEach(() => {
+    peer = new PeerConnection({ initiator: true })
   })
 
-  test("local srflx, remote srflx → direct", () => {
-    const stats = buildStats({ localType: "srflx", remoteType: "srflx" })
-    assert.equal(detectConnectionType(stats), "direct")
+  async function typeFor(stats) {
+    peer.pc.stats = stats
+    return peer.detectConnectionType()
+  }
+
+  const cases = [
+    ["host", "host", "direct"],
+    ["srflx", "srflx", "direct"],
+    ["prflx", "host", "direct"],
+    ["relay", "host", "relay"],
+    // A peer behind TURN can see its own candidate as srflx or host while the
+    // remote side is relayed. Either side being relay must count.
+    ["host", "relay", "relay"],
+    ["srflx", "relay", "relay"],
+    ["relay", "relay", "relay"]
+  ]
+
+  for (const [localType, remoteType, expected] of cases) {
+    test(`local ${localType}, remote ${remoteType} → ${expected}`, async () => {
+      assert.equal(await typeFor(buildStats({ localType, remoteType })), expected)
+    })
+  }
+
+  test("no active pair → conservative relay fallback", async () => {
+    assert.equal(await typeFor(new Map()), "relay")
   })
 
-  test("local relay, remote host → relay", () => {
-    const stats = buildStats({ localType: "relay", remoteType: "host" })
-    assert.equal(detectConnectionType(stats), "relay")
+  test("selected pair missing from the report → relay", async () => {
+    const stats = new Map([["transport-0", { type: "transport", selectedCandidatePairId: "gone" }]])
+    assert.equal(await typeFor(stats), "relay")
   })
 
-  test("local host, remote relay → relay (the bug scenario)", () => {
-    // This is the exact case that caused the mismatch:
-    // Phone had local=srflx but remote=relay — must still report relay
-    const stats = buildStats({ localType: "host", remoteType: "relay" })
-    assert.equal(detectConnectionType(stats), "relay")
-  })
-
-  test("local srflx, remote relay → relay", () => {
-    const stats = buildStats({ localType: "srflx", remoteType: "relay" })
-    assert.equal(detectConnectionType(stats), "relay")
-  })
-
-  test("both relay → relay", () => {
-    const stats = buildStats({ localType: "relay", remoteType: "relay" })
-    assert.equal(detectConnectionType(stats), "relay")
-  })
-
-  test("local prflx, remote host → direct", () => {
-    const stats = buildStats({ localType: "prflx", remoteType: "host" })
-    assert.equal(detectConnectionType(stats), "direct")
-  })
-
-  test("no active pair → conservative relay fallback", () => {
-    const map = new Map()
-    assert.equal(detectConnectionType(map), "relay")
-  })
-
-  test("fallback to nominated candidate-pair when transport has no selectedCandidatePairId", () => {
-    const map = new Map()
-    map.set("pair-1", {
+  test("falls back to the nominated candidate pair when transport has no selectedCandidatePairId", async () => {
+    const stats = new Map()
+    stats.set("pair-1", {
       type: "candidate-pair",
       state: "succeeded",
       nominated: true,
@@ -117,46 +127,178 @@ describe("detectConnectionType", () => {
       localCandidateId: "local-1",
       remoteCandidateId: "remote-1"
     })
-    map.set("local-1", { type: "local-candidate", candidateType: "srflx" })
-    map.set("remote-1", { type: "remote-candidate", candidateType: "relay" })
-    assert.equal(detectConnectionType(map), "relay")
+    stats.set("local-1", { type: "local-candidate", candidateType: "srflx" })
+    stats.set("remote-1", { type: "remote-candidate", candidateType: "relay" })
+    assert.equal(await typeFor(stats), "relay")
   })
 })
 
-// ─── Connection Type Exchange Convergence ────────────────────────────────────
-// When peers exchange their locally-detected connection type over the data channel,
-// the "worst" result wins: relay on either side means relay for both.
-// This mirrors the logic in room_controller.js handleControlMessage("connection_type").
+describe("data channels", () => {
+  test("the initiator opens a chat channel and a binary file channel", () => {
+    const peer = new PeerConnection({ initiator: true, iceServers: [{ urls: "turn:example" }] })
 
-describe("connection type exchange convergence", () => {
-  // Simulates what handleControlMessage does when receiving a "connection_type" message
-  function converge(localType, remoteValue) {
-    if (remoteValue === "relay" && localType !== "relay") {
-      return "relay"
-    }
-    return localType
-  }
-
-  test("local direct + remote relay → upgrades to relay", () => {
-    // The real-world scenario: PC detects direct (can't see phone's TURN usage),
-    // but phone reports relay — PC must upgrade to relay.
-    assert.equal(converge("direct", "relay"), "relay")
+    assert.deepEqual(peer.pc.config, { iceServers: [{ urls: "turn:example" }] })
+    assert.deepEqual(peer.pc.channels.map((c) => c.label), ["nullroom", "nullroom-files"])
+    assert.equal(peer.dataChannel.label, "nullroom")
+    assert.equal(peer.fileChannel.label, "nullroom-files")
+    assert.equal(peer.fileChannel.binaryType, "arraybuffer")
   })
 
-  test("local relay + remote direct → stays relay (no downgrade)", () => {
-    assert.equal(converge("relay", "direct"), "relay")
+  test("the responder takes the channels the initiator opens, by label", () => {
+    const peer = new PeerConnection({ initiator: false })
+    assert.equal(peer.pc.channels.length, 0)
+
+    peer.pc.ondatachannel({ channel: new FakeDataChannel("nullroom-files") })
+    peer.pc.ondatachannel({ channel: new FakeDataChannel("nullroom") })
+
+    assert.equal(peer.dataChannel.label, "nullroom")
+    assert.equal(peer.fileChannel.label, "nullroom-files")
+    assert.equal(peer.fileChannel.binaryType, "arraybuffer")
   })
 
-  test("both direct → stays direct", () => {
-    assert.equal(converge("direct", "direct"), "direct")
+  test("channel events are re-emitted", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const opened = collect(peer, "datachannel-open")
+    const data = collect(peer, "data")
+    const fileReady = collect(peer, "file-channel-ready")
+    const fileData = collect(peer, "file-data")
+
+    peer.dataChannel.onopen()
+    peer.dataChannel.onmessage({ data: "hello" })
+    peer.fileChannel.onopen()
+    peer.fileChannel.onmessage({ data: new ArrayBuffer(4) })
+
+    assert.equal(opened.length, 1)
+    assert.deepEqual(data, ["hello"])
+    assert.equal(fileReady.length, 1)
+    assert.equal(fileData[0].byteLength, 4)
   })
 
-  test("both relay → stays relay", () => {
-    assert.equal(converge("relay", "relay"), "relay")
+  test("send and sendFile drop data until their channel is open", (t) => {
+    t.mock.method(console, "warn", () => {})
+    const peer = new PeerConnection({ initiator: true })
+
+    peer.send("too early")
+    peer.sendFile(new ArrayBuffer(1))
+    assert.deepEqual(peer.dataChannel.sent, [])
+    assert.deepEqual(peer.fileChannel.sent, [])
+
+    peer.dataChannel.readyState = "open"
+    peer.fileChannel.readyState = "open"
+    peer.send("hello")
+    peer.sendFile(new ArrayBuffer(2))
+    assert.deepEqual(peer.dataChannel.sent, ["hello"])
+    assert.equal(peer.fileChannel.sent[0].byteLength, 2)
   })
 
-  test("local undefined + remote relay → upgrades to relay", () => {
-    // Edge case: connectionType not yet set when exchange message arrives
-    assert.equal(converge(undefined, "relay"), "relay")
+  test("destroy closes both channels and the connection", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const { dataChannel, fileChannel, pc } = peer
+
+    peer.destroy()
+
+    assert.ok(dataChannel.closed)
+    assert.ok(fileChannel.closed)
+    assert.ok(pc.closed)
+    assert.deepEqual(peer.listeners, {})
+  })
+})
+
+describe("signaling", () => {
+  test("createOffer sets the local description and emits it as a signal", async () => {
+    const peer = new PeerConnection({ initiator: true })
+    const signals = collect(peer, "signal")
+
+    peer.createOffer()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    assert.deepEqual(signals, [{ type: "offer", sdp: { type: "offer", sdp: "fake-offer" } }])
+  })
+
+  test("an offer is answered", async () => {
+    const peer = new PeerConnection({ initiator: false })
+    const signals = collect(peer, "signal")
+
+    await peer.signal({ type: "offer", sdp: { type: "offer", sdp: "remote-offer" } })
+
+    assert.equal(peer.pc.remoteDescription.sdp, "remote-offer")
+    assert.deepEqual(signals, [{ type: "answer", sdp: { type: "answer", sdp: "fake-answer" } }])
+  })
+
+  test("candidates that arrive before the remote description are queued, then added", async () => {
+    const peer = new PeerConnection({ initiator: true })
+
+    await peer.signal({ type: "candidate", candidate: { candidate: "c1" } })
+    await peer.signal({ type: "candidate", candidate: { candidate: "c2" } })
+    assert.equal(peer.pc.addedCandidates.length, 0)
+
+    await peer.signal({ type: "answer", sdp: { type: "answer", sdp: "remote-answer" } })
+    assert.deepEqual(peer.pc.addedCandidates.map((c) => c.candidate), ["c1", "c2"])
+
+    await peer.signal({ type: "candidate", candidate: { candidate: "c3" } })
+    assert.deepEqual(peer.pc.addedCandidates.map((c) => c.candidate), ["c1", "c2", "c3"])
+  })
+
+  test("gathered ICE candidates are emitted as signals and their types tracked", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const signals = collect(peer, "signal")
+
+    peer.pc.onicecandidate({ candidate: { type: "host", candidate: "h" } })
+    peer.pc.onicecandidate({ candidate: { type: "relay", candidate: "r" } })
+    peer.pc.onicecandidate({ candidate: null })
+
+    assert.equal(signals.length, 2)
+    assert.equal(signals[1].type, "candidate")
+    assert.deepEqual([...peer.getCandidateTypes()], ["HOST", "RELAY"])
+  })
+
+  test("signaling errors are emitted, not thrown", async (t) => {
+    t.mock.method(console, "error", () => {})
+    const peer = new PeerConnection({ initiator: false })
+    const errors = collect(peer, "error")
+    peer.pc.setRemoteDescription = async () => { throw new Error("bad sdp") }
+
+    await peer.signal({ type: "offer", sdp: {} })
+
+    assert.equal(errors[0].message, "bad sdp")
+  })
+})
+
+describe("connection state", () => {
+  test("connect fires only after confirmReady (the PQ upgrade), not when WebRTC connects", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const connects = collect(peer, "connect")
+
+    peer.pc.connectionState = "connected"
+    peer.pc.onconnectionstatechange()
+    assert.equal(connects.length, 0)
+
+    peer.confirmReady()
+    assert.equal(connects.length, 1)
+
+    // A later reconnect re-emits connect once the peer is confirmed.
+    peer.pc.onconnectionstatechange()
+    assert.equal(connects.length, 2)
+  })
+
+  test("a failed connection emits connection-failed and close", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const failed = collect(peer, "connection-failed")
+    const closed = collect(peer, "close")
+
+    peer.pc.connectionState = "failed"
+    peer.pc.onconnectionstatechange()
+
+    assert.equal(failed.length, 1)
+    assert.equal(closed.length, 1)
+  })
+
+  test("closing the data channel emits close", () => {
+    const peer = new PeerConnection({ initiator: true })
+    const closed = collect(peer, "close")
+
+    peer.dataChannel.onclose()
+
+    assert.equal(closed.length, 1)
   })
 })
