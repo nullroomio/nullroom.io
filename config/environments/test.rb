@@ -3,8 +3,19 @@
 # your test database is "scratch space" for the test suite and is wiped
 # and recreated between test runs. Don't rely on the data there!
 
+# Tests never use production secrets, even on a machine that has them. Without
+# COTURN_SECRET from the shell, the test browsers get no real TURN credentials.
+# Tests that need a secret set their own value.
+ENV.delete("COTURN_SECRET")
+
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
+
+  # Read credentials only from config/credentials/test.yml.enc, never the
+  # production config/credentials.yml.enc that config/master.key unlocks. The
+  # test file doesn't exist, so tests run with empty credentials, as on CI.
+  config.credentials.content_path = Rails.root.join("config/credentials/test.yml.enc")
+  config.credentials.key_path = Rails.root.join("config/credentials/test.key")
 
   # While tests run files are not watched, reloading is not necessary.
   config.enable_reloading = false
