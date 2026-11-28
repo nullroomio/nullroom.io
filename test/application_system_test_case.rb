@@ -9,5 +9,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # browser before the driven_by block runs.
   ENV["SE_BROWSER_VERSION"] ||= "156"
 
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ]
+  driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |options|
+    # The E2E tests connect two Chromes over WebRTC on host candidates. Chrome
+    # hides those behind mDNS .local names by default, and resolving them
+    # needs multicast, which CI runners may not have. Use the real IPs instead.
+    options.add_argument("--disable-features=WebRtcHideLocalIpsWithMdns")
+  end
 end
