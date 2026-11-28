@@ -39,3 +39,36 @@ jobs:
 
       - name: Run test suite
         run: bin/rails test -v
+
+      # Selenium Manager downloads Chrome for Testing 156 (pinned in
+      # test/application_system_test_case.rb), so cache it between runs.
+      - name: Cache Chrome for Testing
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/selenium
+          key: selenium-${{ runner.os }}-chrome-156
+
+      - name: Run system tests
+        run: bin/rails test:system
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-test-screenshots
+          path: tmp/screenshots
+          if-no-files-found: ignore
+
+  js:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run JS tests
+        run: node --test test/javascript/*.mjs
