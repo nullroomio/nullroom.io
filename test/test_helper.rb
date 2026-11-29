@@ -4,7 +4,7 @@
 if ENV["COVERAGE"]
   require "simplecov"
   SimpleCov.start "rails" do
-    coverage :line, minimum: 70
+    coverage :line, minimum: 95
   end
 end
 

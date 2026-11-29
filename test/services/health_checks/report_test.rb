@@ -135,6 +135,31 @@ class HealthChecks::ReportTest < ActiveSupport::TestCase
     assert_equal({ "id" => "critical", "name" => "Critical", "group" => "core", "critical" => true, "status" => "down" }, component)
   end
 
+  test "default components for the self-hosted TURN relay" do
+    ids = HealthChecks::Report.default_components.map(&:id)
+
+    assert_equal %w[redis signaling stun turn cert_turn cert_edge tor monero blind_key manifest], ids
+  end
+
+  test "default components check the Cloudflare relay and the origin certificate when configured" do
+    ENV["NULLROOM_ORIGIN_HOST"] = "origin.example"
+
+    stub_const(Nullroom::Config, :TURN_PROVIDER, "cloudflare") do
+      components = HealthChecks::Report.default_components
+
+      assert_equal %w[redis signaling turn cert_origin cert_edge tor monero blind_key manifest], components.map(&:id)
+      assert_kind_of HealthChecks::CloudflareTurnCheck, components.find { |component| component.id == "turn" }.check
+    end
+  ensure
+    ENV.delete("NULLROOM_ORIGIN_HOST")
+  end
+
+  test "only Redis, signaling and the relay are critical" do
+    critical = HealthChecks::Report.default_components.select(&:critical).map(&:id)
+
+    assert_equal %w[redis signaling stun turn cert_turn cert_edge], critical
+  end
+
   private
 
   def wait_for(seconds: 2)
