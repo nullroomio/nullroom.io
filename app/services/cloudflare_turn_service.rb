@@ -42,11 +42,12 @@ class CloudflareTurnService
       ice_servers = data["iceServers"]
 
       # Keep only primary ports to reduce server count
-      # Remove alternate ports (53, 80) which are often blocked anyway
+      # Remove alternate ports (53, 80) which are often blocked anyway.
+      # Match the whole port, so :5349 (TURN over TLS) stays.
       optimized_servers = ice_servers.map do |server|
         if server["urls"]
           filtered_urls = server["urls"].reject do |url|
-            url.include?(":53") || url.include?(":80")
+            url.match?(/:(53|80)(\?|\z)/)
           end
           server.merge("urls" => filtered_urls) if filtered_urls.any?
         else
