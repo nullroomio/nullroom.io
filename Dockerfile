@@ -9,7 +9,7 @@
 
 # Pinned by digest (linux/amd64) for deterministic builds.
 # To update: docker pull --platform linux/amd64 ruby:<version>-slim && docker inspect --format='{{index .RepoDigests 0}}' ruby:<version>-slim
-FROM docker.io/library/ruby:4.0.1-slim@sha256:939bb2710ba0a49ffdba9470b4e562c9dfc5ee6718ba5a5214f1d421d0414d29 AS base
+FROM docker.io/library/ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df AS base
 
 # Rails app lives here
 WORKDIR /rails
