@@ -4,22 +4,11 @@ require "digest"
 require "rqrcode"
 
 class BlindTokensController < ApplicationController
-  class << self
-    def rsa_private_key
-      @rsa_private_key ||= begin
-        pem = Rails.application.credentials.dig(:pro_token, :rsa_private_key)
-        raise "Blind token RSA key missing" if pem.blank?
-
-        OpenSSL::PKey::RSA.new(pem)
-      end
-    end
-  end
-
   def public_key
-    key = rsa_private_key
+    key = BlindTokenKey.public_key
     render json: {
-      modulus_hex: key.params.fetch("n").to_i.to_s(16),
-      exponent_hex: key.params.fetch("e").to_i.to_s(16),
+      modulus_hex: key.n.to_s(16).downcase,
+      exponent_hex: key.e.to_s(16).downcase,
       amount_piconero: Nullroom::Config::DONATION_AMOUNT_PICONERO,
       required_confirmations: Nullroom::Config::DONATION_CONFIRMATIONS_REQUIRED,
       session_ttl_seconds: Nullroom::Config::DONATION_PAYMENT_SESSION_TTL_SECONDS,
@@ -240,19 +229,22 @@ class BlindTokensController < ApplicationController
     payload
   end
 
-  def rsa_private_key
-    self.class.rsa_private_key
-  end
-
+  # Raw RSA on the blinded message (RFC 9474 BlindSign). OpenSSL does the
+  # private-key operation, and the result is checked before it leaves, so a
+  # faulty signature can't leak the key.
   def sign_blinded_message_hex(blinded_message_hex)
     blinded = hex_to_integer(blinded_message_hex)
-    key = rsa_private_key
-    n = key.params.fetch("n").to_i
-    d = key.params.fetch("d").to_i
+    key = BlindTokenKey.private_key
+    n = key.n.to_i
+    size = key.n.num_bytes
 
     raise "Blinded message out of range" if blinded <= 0 || blinded >= n
 
-    blinded.pow(d, n).to_s(16)
+    signed = key.sign_raw(nil, [ blinded.to_s(16).rjust(size * 2, "0") ].pack("H*"), "rsa_padding_mode" => "none")
+    signed_integer = signed.unpack1("H*").to_i(16)
+    raise "Blind signature failed its check" unless signed_integer.pow(key.e.to_i, n) == blinded
+
+    signed.unpack1("H*")
   end
 
   def hex_to_integer(value)

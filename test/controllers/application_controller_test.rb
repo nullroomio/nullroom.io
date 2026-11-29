@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../support/credentials_helper"
 
 class BlindTokenGateTestController < ApplicationController
   before_action :require_blind_token!
@@ -10,6 +11,7 @@ end
 
 class ApplicationControllerTest < ActionDispatch::IntegrationTest
   include ActiveSupport::Testing::TimeHelpers
+  include CredentialsHelper
 
   parallelize(workers: 1)
 
@@ -48,6 +50,52 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       assert_equal "invalid_blind_token", response.parsed_body.fetch("error")
       assert_equal 2, verifier.consume_calls
     end
+  end
+
+  test "require_blind_token rejects a request without a token" do
+    get "/test_blind_token_gate"
+
+    assert_response :unauthorized
+    assert_equal "missing_blind_token", response.parsed_body.fetch("error")
+  end
+
+  test "require_blind_token lets a real token in once and refuses it in a new session" do
+    token = blind_token
+    headers = { "X-Blind-Token-Message" => token[:message_hex], "X-Blind-Token-Signature" => token[:signature_hex] }
+
+    with_blind_token_key do
+      get "/test_blind_token_gate", headers: headers
+      assert_response :success
+
+      reset!
+      get "/test_blind_token_gate", headers: headers
+      assert_response :unauthorized
+      assert_equal "invalid_blind_token", response.parsed_body.fetch("error")
+    end
+  ensure
+    REDIS.del("blind:spent:#{Digest::SHA256.hexdigest([ token[:message_hex] ].pack('H*'))}")
+  end
+
+  test "require_blind_token rejects a forged token" do
+    key = CredentialsHelper.blind_token_key
+    n = key.n.to_i
+    s = SecureRandom.random_number(n)
+    headers = { "X-Blind-Token-Message" => s.pow(key.e.to_i, n).to_s(16), "X-Blind-Token-Signature" => s.to_s(16) }
+
+    with_blind_token_key do
+      get "/test_blind_token_gate", headers: headers
+    end
+
+    assert_response :unauthorized
+    assert_equal "invalid_blind_token", response.parsed_body.fetch("error")
+  end
+
+  test "require_blind_token fails closed when the key is missing" do
+    BlindTokenKey.reset!
+    get "/test_blind_token_gate", headers: { "X-Blind-Token-Message" => "aa", "X-Blind-Token-Signature" => "bb" }
+
+    assert_response :service_unavailable
+    assert_equal "token_verification_failed", response.parsed_body.fetch("error")
   end
 
   private

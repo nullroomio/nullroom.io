@@ -5,7 +5,7 @@ module HealthChecks
   # signing and verification endpoints fail.
   class BlindTokenKeyCheck < Check
     def call
-      BlindTokenVerifier.rsa_public_params
+      BlindTokenKey.private_key
       Result.ok
     rescue StandardError
       Result.down("key_unavailable")

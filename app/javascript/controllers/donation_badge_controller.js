@@ -137,7 +137,7 @@ export default class extends Controller {
 
   async issueToken() {
     try {
-      this.pendingBlindPayload = createBlindedPayload({
+      this.pendingBlindPayload = await createBlindedPayload({
         modulusHex: this.publicKey.modulus_hex,
         exponentHex: this.publicKey.exponent_hex
       })
@@ -160,7 +160,7 @@ export default class extends Controller {
         modulusHex: this.publicKey.modulus_hex
       })
 
-      const isValid = verifySignature({
+      const isValid = await verifySignature({
         messageHex: this.pendingBlindPayload.messageHex,
         signatureHex,
         exponentHex: this.publicKey.exponent_hex,
