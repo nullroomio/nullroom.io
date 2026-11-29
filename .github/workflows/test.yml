@@ -64,6 +64,36 @@ jobs:
           path: tmp/capybara
           if-no-files-found: ignore
 
+  # The same scans bin/ci runs locally. bundler-audit fetches the latest
+  # advisories each run, so a new one against a gem we use fails this job.
+  scan:
+    runs-on: ubuntu-24.04
+
+    env:
+      RAILS_ENV: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: "4.0.1"
+          bundler-cache: true
+
+      - name: "Style: Ruby"
+        run: bin/rubocop
+
+      - name: "Security: Gem audit"
+        run: bin/bundler-audit check --update
+
+      - name: "Security: Importmap vulnerability audit"
+        run: bin/importmap audit
+
+      - name: "Security: Brakeman code analysis"
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+
   js:
     runs-on: ubuntu-24.04
     steps:

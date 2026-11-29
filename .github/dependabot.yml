@@ -1,5 +1,6 @@
 # The workflows pin each action to a commit SHA, so a moved tag can't change
-# what runs. Dependabot opens a pull request when a new release is out.
+# what runs. Dependabot opens a pull request when a new release is out. Gem
+# updates come weekly in one pull request.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,4 +9,12 @@ updates:
       interval: weekly
     groups:
       github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: bundler
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gems:
         patterns: ["*"]
