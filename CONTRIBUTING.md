@@ -67,7 +67,7 @@ Recommended PR template sections:
 
 Typical local checks before opening PR:
 
-- `bin/rails test`
+- `bin/ci`, which runs what GitHub CI runs: rubocop, the security scans (bundler-audit, importmap audit, brakeman), the Rails tests with a 95% line coverage minimum, the system tests in Chrome, and the JS tests with their coverage minimums. For a quicker loop while you work, `bin/rails test` runs just the Rails tests.
 - Manual 2-peer room test in separate browser profiles/windows
 - Validate room full rejection on 3rd join attempt
 - Validate peer disconnect triggers termination UX

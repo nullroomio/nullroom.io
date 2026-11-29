@@ -2,7 +2,7 @@
 
 ## Build Integrity & Supply Chain
 
-- [ ] **Migrate to Chainguard hardened Ruby image** — Replace `ruby:4.0.1-slim` (7 high CVEs in Debian base) with `cgr.dev/chainguard/ruby` for near-zero OS-level vulnerabilities. Requires adapting package installs and jemalloc linking to the Alpine/wolfi base.
+- [ ] **Migrate to Chainguard hardened Ruby image** — Replace `ruby:4.0.10-slim` (14 high CVEs in the Debian base, none critical, per Trivy on 2026-11-29) with `cgr.dev/chainguard/ruby` for near-zero OS-level vulnerabilities. Requires adapting package installs and jemalloc linking to the Alpine/wolfi base.
 
 - [ ] **BuildKit `rewrite-timestamp`** — Enable `--output type=image,rewrite-timestamp=true` on production builds to normalize all file timestamps in image layers, complementing the existing `SOURCE_DATE_EPOCH` env.
 
