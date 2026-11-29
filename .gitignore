@@ -44,3 +44,6 @@
 /local/*
 
 /.github/skills/
+
+# SimpleCov report from COVERAGE=1 bin/rails test
+/coverage

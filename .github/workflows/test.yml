@@ -39,6 +39,16 @@ jobs:
 
       - name: Run test suite
         run: bin/rails test -v
+        env:
+          COVERAGE: "1"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage
+          if-no-files-found: ignore
 
       # Selenium Manager downloads Chrome for Testing 156 (pinned in
       # test/application_system_test_case.rb), so cache it between runs.
@@ -105,5 +115,11 @@ jobs:
         with:
           node-version: "24"
 
+      # Coverage counts only the app's modules the tests load, and fails the
+      # job below these minimums, set just under today's numbers.
       - name: Run JS tests
-        run: node --import ./test/javascript/support/setup.mjs --test test/javascript/*_test.mjs
+        run: >-
+          node --import ./test/javascript/support/setup.mjs --test
+          --experimental-test-coverage --test-coverage-include='app/javascript/**'
+          --test-coverage-lines=85 --test-coverage-branches=80 --test-coverage-functions=85
+          test/javascript/*_test.mjs
