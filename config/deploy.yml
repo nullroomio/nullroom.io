@@ -34,8 +34,12 @@ proxy:
     # Bind proxy to primary IP only, leaving floating IP free for Coturn on port 443.
     bind_ips:
       - <%= ENV['KAMAL_WEB_IP'] %>
-    # Mandatory override: stops Kamal from passing --log-opt flags that conflict with driver: none.
+    # One kamal-proxy serves every app on this server, and whichever app reboots it
+    # uses its own copy of these settings. Keep this block the same in every app.
+    # No request logs: no log driver, and so no size option either.
     log_max_size: ""
+    options:
+      log-driver: none
 
 # Credentials for your image host.
 # Using GitHub Container Registry (ghcr.io) - you can also use Docker Hub
