@@ -1,6 +1,9 @@
 require "test_helper"
+require_relative "../support/forgery_protection_helper"
 
 class HandshakesControllerTest < ActionDispatch::IntegrationTest
+  include ForgeryProtectionHelper
+
   parallelize(workers: 1)
 
   test "create stores blob and returns 201" do
@@ -16,36 +19,39 @@ class HandshakesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "create requires a csrf token when forgery protection is enabled" do
+  test "create accepts a same-origin request when forgery protection is enabled" do
     with_forgery_protection do
       with_stubbed_redis do
-        identifier = "0" * 64
+        post "/handshakes/#{"1" * 64}", params: { blob: "dGVzdA==" }, headers: { "Sec-Fetch-Site" => "same-origin" }, as: :json
 
-        post "/handshakes/#{identifier}",
-          params: { blob: "dGVzdA==" },
-          as: :json
-
-        assert_response :unprocessable_entity
+        assert_response :created
       end
     end
   end
 
-  test "create accepts a valid csrf token when forgery protection is enabled" do
+  test "create refuses a cross-site or same-site request when forgery protection is enabled" do
     with_forgery_protection do
       with_stubbed_redis do
-        identifier = "1" * 64
+        [ "cross-site", "same-site", "none" ].each_with_index do |site, index|
+          post "/handshakes/#{index.to_s * 64}", params: { blob: "dGVzdA==" }, headers: { "Sec-Fetch-Site" => site }, as: :json
 
-        get "/"
-        token = response.body[/<meta name="csrf-token" content="([^"]+)"/, 1]
+          assert_response :unprocessable_entity, site
+        end
+      end
+    end
+  end
 
-        assert token.present?
-
-        post "/handshakes/#{identifier}",
-          params: { blob: "dGVzdA==" },
-          headers: { "X-CSRF-Token" => token },
-          as: :json
-
+  test "create falls back to the Origin header when Sec-Fetch-Site is missing" do
+    with_forgery_protection do
+      with_stubbed_redis do
+        post "/handshakes/#{"2" * 64}", params: { blob: "dGVzdA==" }, headers: { "Origin" => "http://www.example.com" }, as: :json
         assert_response :created
+
+        post "/handshakes/#{"3" * 64}", params: { blob: "dGVzdA==" }, headers: { "Origin" => "https://evil.example" }, as: :json
+        assert_response :unprocessable_entity
+
+        post "/handshakes/#{"4" * 64}", params: { blob: "dGVzdA==" }, as: :json
+        assert_response :unprocessable_entity
       end
     end
   end
@@ -154,14 +160,6 @@ class HandshakesControllerTest < ActionDispatch::IntegrationTest
   ensure
     Object.send(:remove_const, :REDIS)
     Object.const_set(:REDIS, original)
-  end
-
-  def with_forgery_protection
-    original = ActionController::Base.allow_forgery_protection
-    ActionController::Base.allow_forgery_protection = true
-    yield
-  ensure
-    ActionController::Base.allow_forgery_protection = original
   end
 
   class FakeRedis

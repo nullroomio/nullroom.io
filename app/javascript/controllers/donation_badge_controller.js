@@ -261,12 +261,7 @@ export default class extends Controller {
   defaultHeaders() {
     return {
       "Accept": "application/json",
-      "Content-Type": "application/json",
-      "X-CSRF-Token": this.csrfToken()
+      "Content-Type": "application/json"
     }
-  }
-
-  csrfToken() {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || ""
   }
 }

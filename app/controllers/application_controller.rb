@@ -7,6 +7,21 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # CSRF is checked from headers the browser sets itself, not from a token
+  # kept in the session, so pages don't need a session cookie. Every browser
+  # that allow_browser lets in sends Sec-Fetch-Site. The Origin check is a
+  # fallback for clients that leave it out.
+  def verified_request?
+    !protect_against_forgery? || request.get? || request.head? || same_origin_request?
+  end
+
+  def same_origin_request?
+    fetch_site = request.headers["Sec-Fetch-Site"]
+    return fetch_site == "same-origin" if fetch_site.present?
+
+    request.origin.present? && request.origin == request.base_url
+  end
+
   # Verifies a blind token from request headers when a gated endpoint is accessed.
   # Successful verification unlocks access for this session for a limited TTL
   # to avoid forcing token replay on each request.

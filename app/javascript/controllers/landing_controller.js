@@ -40,8 +40,7 @@ export default class extends Controller {
     fetch("/rooms", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": this.getCSRFToken()
+        "Content-Type": "application/json"
       }
     })
       .then(response => {
@@ -78,10 +77,5 @@ export default class extends Controller {
     setTimeout(() => {
       this.errorContainerTarget.classList.add("hidden")
     }, 5000)
-  }
-
-  // Read CSRF token from the page for POST requests.
-  getCSRFToken() {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || ""
   }
 }

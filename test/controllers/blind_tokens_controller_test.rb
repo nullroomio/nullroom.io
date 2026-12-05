@@ -1,8 +1,10 @@
 require "test_helper"
 require_relative "../support/credentials_helper"
+require_relative "../support/forgery_protection_helper"
 
 class BlindTokensControllerTest < ActionDispatch::IntegrationTest
   include CredentialsHelper
+  include ForgeryProtectionHelper
 
   parallelize(workers: 1)
 
@@ -380,6 +382,20 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the donation flow sets no cookie" do
+    with_forgery_protection do
+      with_stubbed_redis do
+        with_ready_payment_session(headers: { "Sec-Fetch-Site" => "same-origin" }) do |session_id|
+          assert_nil response.headers["Set-Cookie"]
+
+          post "/blind_tokens/status", params: { payment_session_id: session_id }, headers: { "Sec-Fetch-Site" => "same-origin" }, as: :json
+          assert_response :success
+          assert_nil response.headers["Set-Cookie"]
+        end
+      end
+    end
+  end
+
   private
 
   # Blinds a message as the browser does (RFC 9474): the PSS encoding of the
@@ -400,7 +416,7 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
   end
 
   # Yields the id of a payment session the wallet reports as paid and confirmed.
-  def with_ready_payment_session
+  def with_ready_payment_session(headers: {})
     service = FakeMoneroService.new(
       create_subaddress_result: { subaddress: "84ready", address_index: 21 },
       check_status_results: [ {
@@ -412,7 +428,7 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     )
 
     with_stubbed_monero_service(service) do
-      post "/blind_tokens/session", as: :json
+      post "/blind_tokens/session", headers: headers, as: :json
       yield response.parsed_body.fetch("payment_session_id")
     end
   end
