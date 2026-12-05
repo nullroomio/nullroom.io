@@ -53,19 +53,19 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
         assert_response :success
         session_id = response.parsed_body.fetch("payment_session_id")
 
-        get "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
+        post "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
         assert_response :success
         assert_equal "waiting", response.parsed_body.fetch("status")
 
-        get "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
+        post "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
         assert_response :success
         assert_equal "detected", response.parsed_body.fetch("status")
 
-        get "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
+        post "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
         assert_response :success
         assert_equal "confirming", response.parsed_body.fetch("status")
 
-        get "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
+        post "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
         assert_response :success
         assert_equal "ready", response.parsed_body.fetch("status")
       end
@@ -164,7 +164,7 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
       end
 
       with_stubbed_monero_service(FailingMoneroService.new) do
-        get "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
+        post "/blind_tokens/status", params: { payment_session_id: session_id }, as: :json
       end
 
       assert_response :service_unavailable
@@ -248,7 +248,7 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
 
   test "status for an unknown payment session is not found" do
     with_stubbed_redis do
-      get "/blind_tokens/status", params: { payment_session_id: "missing" }, as: :json
+      post "/blind_tokens/status", params: { payment_session_id: "missing" }, as: :json
 
       assert_response :not_found
       assert_equal "payment_session_not_found", response.parsed_body.fetch("error")

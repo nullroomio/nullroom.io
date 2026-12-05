@@ -110,8 +110,12 @@ export default class extends Controller {
     if (!this.paymentSessionId) return
 
     try {
-      const url = `/blind_tokens/status?payment_session_id=${encodeURIComponent(this.paymentSessionId)}`
-      const response = await fetch(url, { headers: { "Accept": "application/json" } })
+      // POST keeps the session id in the body, out of any URL a proxy might log.
+      const response = await fetch("/blind_tokens/status", {
+        method: "POST",
+        headers: this.defaultHeaders(),
+        body: JSON.stringify({ payment_session_id: this.paymentSessionId })
+      })
       if (!response.ok) throw new Error("Status poll failed")
 
       const data = await response.json()
