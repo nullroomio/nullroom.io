@@ -370,6 +370,16 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     assert_equal "verification_failed", response.parsed_body.fetch("error")
   end
 
+  test "status finds a payment session only by the id it is sent" do
+    with_stubbed_redis do
+      with_ready_payment_session do
+        post "/blind_tokens/status", as: :json
+
+        assert_response :not_found
+      end
+    end
+  end
+
   private
 
   # Blinds a message as the browser does (RFC 9474): the PSS encoding of the

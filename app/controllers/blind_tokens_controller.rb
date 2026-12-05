@@ -36,7 +36,6 @@ class BlindTokensController < ApplicationController
     }
 
     REDIS.setex(payment_session_key(payment_session_id), Nullroom::Config::DONATION_PAYMENT_SESSION_TTL_SECONDS, payload.to_json)
-    session[:blind_payment_session_id] = payment_session_id
 
     render json: payload.slice(:payment_session_id, :subaddress, :amount_piconero, :required_confirmations, :status, :receipt_purpose, :metadata)
   rescue StandardError => e
@@ -143,8 +142,10 @@ class BlindTokensController < ApplicationController
     @monero_service ||= MoneroPaymentService.new
   end
 
+  # The client sends the id in the request body. It is never kept in the
+  # session, so the donation flow sets no cookie.
   def payment_session_id
-    params[:payment_session_id].presence || session[:blind_payment_session_id].presence
+    params[:payment_session_id].presence
   end
 
   def payment_session_key(id)
