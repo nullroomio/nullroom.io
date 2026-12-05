@@ -194,6 +194,58 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     assert_equal "payment_already_claimed", response.parsed_body.fetch("error")
   end
 
+  test "sign returns the signature when a racing claim used the same blinded message" do
+    with_stubbed_redis(RacingRedis.new(blinded_message: "2a")) do
+      with_ready_payment_session do |session_id|
+        with_stubbed_signer("cafebabe") do
+          post "/blind_tokens/sign", params: { payment_session_id: session_id, blinded_message: "2a" }, as: :json
+        end
+      end
+    end
+
+    assert_response :success
+    assert_equal "cafebabe", response.parsed_body.fetch("signed_message")
+  end
+
+  test "the claim keeps neither the blinded message nor the signature" do
+    redis = FakeRedis.new
+    blinded_hex, = blind(CredentialsHelper.blind_token_key, Random.bytes(32))
+
+    with_stubbed_redis(redis) do
+      with_blind_token_key do
+        with_ready_payment_session do |session_id|
+          post "/blind_tokens/sign", params: { payment_session_id: session_id, blinded_message: blinded_hex }, as: :json
+        end
+      end
+    end
+
+    assert_response :success
+    signed_hex = response.parsed_body.fetch("signed_message")
+    assert_equal [ { "blinded_message_sha256" => Digest::SHA256.hexdigest(blinded_hex) } ], redis.claims
+    refute_includes redis.claims.to_json, signed_hex
+    refute_includes redis.claims.to_json, blinded_hex
+  end
+
+  test "a claim stored before the digest still accepts its own blinded message" do
+    redis = FakeRedis.new
+
+    with_stubbed_redis(redis) do
+      with_ready_payment_session do |session_id|
+        with_stubbed_signer("cafebabe") do
+          claim_key = "blind:subaddress:spent:#{Digest::SHA256.hexdigest("84ready")}"
+          redis.set(claim_key, { blinded_message: "2a", signed_message: "cafebabe", signed_at: 0 }.to_json)
+
+          post "/blind_tokens/sign", params: { payment_session_id: session_id, blinded_message: "2a" }, as: :json
+          assert_response :success
+          assert_equal "cafebabe", response.parsed_body.fetch("signed_message")
+
+          post "/blind_tokens/sign", params: { payment_session_id: session_id, blinded_message: "2b" }, as: :json
+          assert_response :conflict
+        end
+      end
+    end
+  end
+
   test "status for an unknown payment session is not found" do
     with_stubbed_redis do
       get "/blind_tokens/status", params: { payment_session_id: "missing" }, as: :json
@@ -414,6 +466,10 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
       @store[key]
     end
 
+    def claims
+      @store.select { |key, _| key.start_with?("blind:subaddress:spent:") }.values.map { |raw| JSON.parse(raw) }
+    end
+
     def set(key, value, nx: false, ex: nil)
       _ = ex
       return false if nx && @store.key?(key)
@@ -425,10 +481,15 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
 
   # Another request claims the payment between this one's check and its claim.
   class RacingRedis < FakeRedis
+    def initialize(blinded_message: "2b")
+      super()
+      @blinded_message = blinded_message
+    end
+
     def set(key, value, nx: false, ex: nil)
       if nx && key.start_with?("blind:subaddress:spent:") && !@raced
         @raced = true
-        super(key, { blinded_message: "2b", signed_message: "other" }.to_json)
+        super(key, { blinded_message_sha256: Digest::SHA256.hexdigest(@blinded_message) }.to_json)
         return false
       end
 

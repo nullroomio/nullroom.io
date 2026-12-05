@@ -72,45 +72,34 @@ class BlindTokensController < ApplicationController
       return
     end
 
-    subaddress = payload.fetch("subaddress")
-    signed_key = signed_subaddress_key(subaddress)
-    existing_signature = load_existing_signature(signed_key)
-    if existing_signature
-      if existing_signature.fetch("blinded_message") == blinded_message_hex
-        render json: {
-          signed_message: existing_signature.fetch("signed_message"),
-          receipt_purpose: payload.fetch("receipt_purpose", "donation"),
-          token_traits: {},
-          metadata: payload.fetch("metadata", {})
-        }
-      else
-        render json: { error: "payment_already_claimed" }, status: :conflict
-      end
+    signed_key = signed_subaddress_key(payload.fetch("subaddress"))
+    blinded_digest = Digest::SHA256.hexdigest(blinded_message_hex)
+    existing_claim = load_existing_claim(signed_key)
+    if existing_claim && !claimed_with?(existing_claim, blinded_digest)
+      render json: { error: "payment_already_claimed" }, status: :conflict
       return
     end
 
+    # Raw RSA signing is deterministic, so a retry with the same blinded
+    # message is signed again rather than served from storage. The claim keeps
+    # only a digest of the blinded message: storing the blinded signature
+    # would hand the server what it needs to link a receipt to this payment.
     signed = sign_blinded_message_hex(blinded_message_hex)
 
-    claim_payload = {
-      blinded_message: blinded_message_hex,
-      signed_message: signed,
-      signed_at: Time.now.to_i
-    }
+    unless existing_claim
+      claimed = REDIS.set(
+        signed_key,
+        { blinded_message_sha256: blinded_digest }.to_json,
+        nx: true,
+        ex: Nullroom::Config::DONATION_SPENT_TOKEN_TTL_SECONDS
+      )
 
-    claimed = REDIS.set(
-      signed_key,
-      claim_payload.to_json,
-      nx: true,
-      ex: Nullroom::Config::DONATION_SPENT_TOKEN_TTL_SECONDS
-    )
-
-    unless claimed == true || claimed == "OK"
-      existing_signature = load_existing_signature(signed_key)
-      if existing_signature && existing_signature.fetch("blinded_message") == blinded_message_hex
-        signed = existing_signature.fetch("signed_message")
-      else
-        render json: { error: "payment_already_claimed" }, status: :conflict
-        return
+      unless claimed == true || claimed == "OK"
+        existing_claim = load_existing_claim(signed_key)
+        unless existing_claim && claimed_with?(existing_claim, blinded_digest)
+          render json: { error: "payment_already_claimed" }, status: :conflict
+          return
+        end
       end
     end
 
@@ -259,7 +248,14 @@ class BlindTokensController < ApplicationController
     "blind:subaddress:spent:#{digest}"
   end
 
-  def load_existing_signature(signed_key)
+  # Claims written before the digest was introduced hold the raw blinded
+  # message. They expire after DONATION_SPENT_TOKEN_TTL_SECONDS.
+  def claimed_with?(claim, blinded_digest)
+    stored = claim["blinded_message_sha256"] || (claim["blinded_message"] && Digest::SHA256.hexdigest(claim["blinded_message"]))
+    stored.present? && ActiveSupport::SecurityUtils.secure_compare(stored, blinded_digest)
+  end
+
+  def load_existing_claim(signed_key)
     raw = REDIS.get(signed_key)
     return nil if raw.blank?
 
