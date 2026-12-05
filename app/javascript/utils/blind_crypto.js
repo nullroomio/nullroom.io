@@ -88,11 +88,16 @@ function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
+// The blinding factor r must be uniform below n (RFC 9474). A short r lets
+// the server match a receipt to its blinded signature s', because s'/s mod n
+// gives back r. Taking 16 bytes more than n before reducing keeps the bias
+// below 2^-128.
 function randomCoprime(n) {
+  const length = byteLength(n) + 16
   let candidate
 
   do {
-    candidate = bytesToBigInt(randomBytes(64)) % n
+    candidate = bytesToBigInt(randomBytes(length)) % n
   } while (candidate <= 1n || gcd(candidate, n) !== 1n)
 
   return candidate
