@@ -110,11 +110,12 @@ accessories:
     image: redis:7-alpine
     host: <%= ENV['KAMAL_WEB_IP'] %>
     port: "127.0.0.1:6379:6379"
-    directories:
-      - data:/data
     options:
       log-driver: "none"
-    cmd: "redis-server --logfile /dev/null --loglevel warning"
+    # Memory only: no RDB snapshots, no append-only file, no data volume. Rooms,
+    # payment sessions, receipt claims and the rate limiter's IP keys must not
+    # outlive their TTLs on disk. A restart empties Redis.
+    cmd: "redis-server --save '' --appendonly no --logfile /dev/null --loglevel warning"
 
   # Tor SOCKS proxy for outbound anonymized traffic.
   tor:
