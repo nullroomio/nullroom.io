@@ -382,6 +382,18 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "status and sign ignore a payment session id in the query string" do
+    with_stubbed_redis do
+      with_ready_payment_session do |session_id|
+        post "/blind_tokens/status?payment_session_id=#{session_id}", as: :json
+        assert_response :not_found
+
+        post "/blind_tokens/sign?payment_session_id=#{session_id}", params: { blinded_message: "2a" }, as: :json
+        assert_response :not_found
+      end
+    end
+  end
+
   test "the donation flow sets no cookie" do
     with_forgery_protection do
       with_stubbed_redis do

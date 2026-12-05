@@ -142,10 +142,11 @@ class BlindTokensController < ApplicationController
     @monero_service ||= MoneroPaymentService.new
   end
 
-  # The client sends the id in the request body. It is never kept in the
-  # session, so the donation flow sets no cookie.
+  # The id is read from the request body only. params would also take it from
+  # the query string, where a proxy could log it. It is never kept in the
+  # session either, so the donation flow sets no cookie.
   def payment_session_id
-    params[:payment_session_id].presence
+    request.request_parameters["payment_session_id"].presence
   end
 
   def payment_session_key(id)
