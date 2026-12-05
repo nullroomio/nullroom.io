@@ -370,22 +370,6 @@ class BlindTokensControllerTest < ActionDispatch::IntegrationTest
     assert_equal "verification_failed", response.parsed_body.fetch("error")
   end
 
-  test "qr renders the payload as an SVG" do
-    get "/blind_tokens/qr", params: { payload: "monero:84abc?tx_amount=0.01" }
-
-    assert_response :success
-    assert_equal "image/svg+xml", response.media_type
-    assert_includes response.body, "<svg"
-  end
-
-  test "qr rejects a missing or oversized payload" do
-    get "/blind_tokens/qr"
-    assert_response :unprocessable_entity
-
-    get "/blind_tokens/qr", params: { payload: "a" * 1025 }
-    assert_response :unprocessable_entity
-  end
-
   private
 
   # Blinds a message as the browser does (RFC 9474): the PSS encoding of the

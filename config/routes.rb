@@ -29,7 +29,6 @@ Rails.application.routes.draw do
   post "blind_tokens/sign" => "blind_tokens#sign"
   post "blind_tokens/verify" => "blind_tokens#verify"
   get "blind_tokens/public_key" => "blind_tokens#public_key"
-  get "blind_tokens/qr" => "blind_tokens#qr"
 
   # Static pages
   get "privacy" => "pages#privacy", as: :privacy_page

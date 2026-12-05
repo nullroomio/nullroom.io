@@ -4,7 +4,7 @@ import { saveBlindToken, loadBlindToken, clearBlindToken } from "utils/blind_tok
 
 // Handles donation receipt payment polling and blind-signature token issuance UX.
 export default class extends Controller {
-  static targets = ["stateText", "address", "confirmations", "actionButton", "clearButton", "copyButton", "walletLink", "qrImage", "amountText"]
+  static targets = ["stateText", "address", "confirmations", "actionButton", "clearButton", "copyButton", "walletLink", "qrCanvas", "amountText"]
 
   connect() {
     this.publicKey = null
@@ -48,8 +48,7 @@ export default class extends Controller {
       this.walletLinkTarget.href = this.currentMoneroUri
       this.walletLinkTarget.classList.remove("hidden")
       this.copyButtonTarget.disabled = false
-      this.qrImageTarget.src = `/blind_tokens/qr?payload=${encodeURIComponent(this.currentMoneroUri)}`
-      this.qrImageTarget.classList.remove("hidden")
+      this.drawQr(this.currentMoneroUri).catch((error) => console.error("Donation QR error:", error))
       this.confirmationsTarget.textContent = `0 / ${data.required_confirmations}`
       this.stateTextTarget.textContent = "Waiting for payment"
       this.actionButtonTarget.textContent = "Waiting for confirmations…"
@@ -199,8 +198,7 @@ export default class extends Controller {
     this.copyButtonTarget.textContent = "Copy"
     this.walletLinkTarget.href = "#"
     this.walletLinkTarget.classList.add("hidden")
-    this.qrImageTarget.src = ""
-    this.qrImageTarget.classList.add("hidden")
+    this.hideQr()
   }
 
   renderTokenState() {
@@ -216,8 +214,27 @@ export default class extends Controller {
     this.copyButtonTarget.textContent = "Copy"
     this.walletLinkTarget.href = "#"
     this.walletLinkTarget.classList.add("hidden")
-    this.qrImageTarget.src = ""
-    this.qrImageTarget.classList.add("hidden")
+    this.hideQr()
+  }
+
+  // The QR code is drawn in the browser, so the payment URI never goes back
+  // to the server in a URL that a proxy could log.
+  async drawQr(text) {
+    const QrCreator = (await import("qr-creator")).default
+    QrCreator.render({
+      text,
+      ecLevel: "M",
+      fill: "#000000",
+      background: "#ffffff",
+      size: 352
+    }, this.qrCanvasTarget)
+    this.qrCanvasTarget.classList.remove("hidden")
+  }
+
+  hideQr() {
+    const canvas = this.qrCanvasTarget
+    canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height)
+    canvas.classList.add("hidden")
   }
 
   buildMoneroUri(address, amountPiconero) {

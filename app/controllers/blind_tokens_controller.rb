@@ -1,7 +1,6 @@
 require "json"
 require "openssl"
 require "digest"
-require "rqrcode"
 
 class BlindTokensController < ApplicationController
   def public_key
@@ -136,30 +135,6 @@ class BlindTokensController < ApplicationController
   rescue StandardError => e
     Rails.logger.error("BlindTokensController verify error: #{e.class}: #{e.message}")
     render json: { valid: false, error: "verification_failed" }, status: :unprocessable_entity
-  end
-
-  def qr
-    payload = params[:payload].to_s
-    if payload.blank? || payload.bytesize > 1024
-      render plain: "Invalid payload", status: :unprocessable_entity
-      return
-    end
-
-    qrcode = RQRCode::QRCode.new(payload, level: :m)
-    svg = qrcode.as_svg(
-      offset: 8,
-      color: "000000",
-      background_color: "ffffff",
-      shape_rendering: "crispEdges",
-      module_size: 4,
-      standalone: true,
-      use_path: true
-    )
-
-    render plain: svg, content_type: "image/svg+xml"
-  rescue StandardError => e
-    Rails.logger.error("BlindTokensController qr error: #{e.class}: #{e.message}")
-    render plain: "QR generation failed", status: :unprocessable_entity
   end
 
   private
