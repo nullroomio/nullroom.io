@@ -1,5 +1,5 @@
-<% content_for :title, "Use Cases | Share Passwords & Sensitive Info Securely | Nullroom" %>
-<% content_for :description, "Share passwords and credentials securely, hold confidential client conversations, and talk to sources without a trace. Encrypted, no sign-up, nothing stored." %>
+<% content_for :title, "How to Share Passwords and Sensitive Information Privately | Nullroom" %>
+<% content_for :description, "Share passwords, messages and files in an end-to-end encrypted chat room. Create a private room in your browser and invite one person without signing up." %>
 
 <div class="w-full min-h-screen">
   <header class="flex items-center justify-between px-6 py-5 max-w-2xl mx-auto">
@@ -10,7 +10,23 @@
   <div class="max-w-2xl mx-auto px-6 pb-16 text-trace-white font-sans mt-8">
     <%= render "shared/pages_nav", active: :use_cases %>
 
-    <h1 class="text-3xl font-semibold mb-6">Target Audience & Use Cases</h1>
+    <h1 class="text-3xl font-semibold mb-6">How to share sensitive information privately</h1>
+
+    <p class="text-sm text-secure-gray leading-relaxed mb-6">Use Nullroom for a private conversation with one other person. Messages and files are end-to-end encrypted, and both of you can join from a browser without an account. You both need to be online at the same time: a room lasts 15 minutes.</p>
+
+    <div class="glass px-5 py-4 mb-8">
+      <h2 class="text-sm font-semibold text-trace-white mb-2">Example: Send a contractor a database password</h2>
+      <p class="text-sm text-secure-gray leading-relaxed mb-3">Email and Slack would keep the password in both histories indefinitely. Instead:</p>
+      <ol class="pl-5 space-y-2 text-sm text-secure-gray leading-relaxed list-decimal">
+        <li>On the <%= link_to "room creator", root_path, class: "text-status-blue hover:text-status-blue-dark underline" %> page, select <strong>Create Secure Room</strong>. The room lasts 15 minutes, so do this when your contractor is ready.</li>
+        <li>Copy the room link and send it in a direct message, not a group channel. The link holds the decryption key, so anyone who opens it first gets in. To avoid putting the link in writing, select <strong>Share via Code</strong> and read them the 4-word code over the phone.</li>
+        <li>Wait until the status bar shows <strong>🔒 DIRECT SECURE P2P</strong> or <strong>🔒 SECURE RELAY</strong>. Rooms hold two people, so once you’re connected nobody else can join. If they see “Room is full”, destroy the room and start again.</li>
+        <li>Paste the password, or attach the <code>.env</code> file (up to 1 GB direct, 100 MB through the relay).</li>
+        <li>Select the trash icon to destroy the room for both of you. Anything either of you copied or downloaded stays on that device.</li>
+      </ol>
+    </div>
+
+    <h2 class="text-lg font-semibold mb-3">Other ways to use Nullroom</h2>
 
     <div class="space-y-3">
       <div class="glass px-5 py-4">
@@ -25,7 +41,7 @@
 
       <div class="glass px-5 py-4">
         <h3 class="text-sm font-semibold text-trace-white mb-1">Lawyers &amp; Legal Counsel</h3>
-        <p class="text-sm text-secure-gray leading-relaxed">Enables highly sensitive intial consultations and <strong>attorney-client privilege protection</strong> without generating metadata records across corporate email servers or telecom providers.</p>
+        <p class="text-sm text-secure-gray leading-relaxed">Enables highly sensitive initial consultations and <strong>attorney-client privilege protection</strong> without generating metadata records across corporate email servers or telecom providers.</p>
       </div>
 
       <div class="glass px-5 py-4">
