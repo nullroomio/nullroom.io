@@ -1,23 +1,41 @@
 <%# ── Integrity Audit Indicator ──────────────────────────────────────── %>
-<%# Fixed bottom-left dot. Mirrors the sparkle at bottom-right.       %>
+<%# Fixed bottom-left dot by default. Pass inline: true to place it   %>
+<%# in the page flow with a visible label (home page footer).         %>
 <%# Zero network calls — all verification is DOM-only.                %>
+<% inline = local_assigns.fetch(:inline, false) %>
 <div
   data-controller="integrity"
-  class="fixed bottom-6 left-6 z-40"
+  class="<%= inline ? "relative" : "fixed bottom-6 left-6" %> z-40"
 >
   <%# Trigger dot %>
-  <button
-    data-action="integrity#toggle"
-    data-integrity-target="dot"
-    class="w-7 h-7 rounded-full border border-white/10 bg-white/5 backdrop-blur-md flex items-center justify-center cursor-pointer hover:border-white/25 transition-all group"
-    aria-label="Build integrity audit"
-    title="Build integrity audit"
-  >
-    <span
-      data-integrity-target="dotIcon"
-      class="w-2 h-2 rounded-full bg-secure-gray"
-    ></span>
-  </button>
+  <% if inline %>
+    <button
+      type="button"
+      data-action="integrity#toggle"
+      data-integrity-target="dot"
+      class="flex items-center gap-2 min-h-11 whitespace-nowrap text-xs font-mono text-secure-gray hover:text-trace-white transition-colors cursor-pointer"
+      title="Build integrity audit"
+    >
+      <span
+        data-integrity-target="dotIcon"
+        class="w-2 h-2 rounded-full bg-secure-gray"
+      ></span>
+      Build integrity
+    </button>
+  <% else %>
+    <button
+      data-action="integrity#toggle"
+      data-integrity-target="dot"
+      class="w-7 h-7 rounded-full border border-white/10 bg-white/5 backdrop-blur-md flex items-center justify-center cursor-pointer hover:border-white/25 transition-all group"
+      aria-label="Build integrity audit"
+      title="Build integrity audit"
+    >
+      <span
+        data-integrity-target="dotIcon"
+        class="w-2 h-2 rounded-full bg-secure-gray"
+      ></span>
+    </button>
+  <% end %>
 
   <%# Expandable audit panel %>
   <div

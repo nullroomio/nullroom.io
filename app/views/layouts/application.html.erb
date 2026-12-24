@@ -90,6 +90,7 @@
     <main>
       <%= yield %>
     </main>
-    <%= render "shared/integrity_indicator" %>
+    <%# Pages that place the indicator themselves set :integrity_inline. %>
+    <%= render "shared/integrity_indicator" unless content_for?(:integrity_inline) %>
   </body>
 </html>

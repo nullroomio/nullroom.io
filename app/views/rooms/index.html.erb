@@ -1,13 +1,18 @@
+<% content_for :integrity_inline, "true" %>
 <%# ── Landing Page ─────────────────────────────────────────────────────── %>
 <div class="relative w-full min-h-screen flex flex-col" data-controller="landing">
 
   <%# ── Top nav bar ──────────────────────────────────────────────────── %>
-  <header class="flex items-center justify-between px-6 py-5">
+  <header class="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-5">
     <%= render "shared/logo", size: "md" %>
-    <span class="flex items-center gap-2 text-xs font-mono text-signal-green">
-      <span class="w-2 h-2 rounded-full bg-signal-green animate-pulse"></span>
-      Zero-Trace Active
-    </span>
+    <nav class="flex flex-wrap items-center gap-x-4 sm:gap-x-6 text-xs font-mono" aria-label="Main">
+      <%= link_to "Privacy", privacy_page_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+      <%= link_to "About", about_page_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+      <%= link_to "Use Cases", use_cases_page_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+      <%= link_to "FAQ", faq_page_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+      <%= link_to "Learn", articles_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+      <%= link_to "CLI", cli_page_path, class: "py-2 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+    </nav>
   </header>
 
   <%# ── Hero ────────────────────────────────────────────────────────── %>
@@ -182,26 +187,12 @@
     >
       <span data-landing-target="errorMessage"></span>
     </div>
-
-    <%# Footer link %>
-    <div class="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs font-mono">
-      <%= link_to "Privacy", privacy_page_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-      <span class="text-white/10">·</span>
-      <%= link_to "FAQ", faq_page_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-      <span class="text-white/10">·</span>
-      <%= link_to "Use Cases", use_cases_page_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-      <span class="text-white/10">·</span>
-      <%= link_to "About", about_page_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-      <span class="text-white/10">·</span>
-      <%= link_to "Learn", articles_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-      <span class="text-white/10">·</span>
-      <%= link_to "CLI", cli_page_path, class: "text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
-    </div>
   </section>
 
-  <%# ── Brand sparkle mark ─────────────────────────────────────────── %>
-  <div class="fixed bottom-6 right-6 text-trace-white/20 pointer-events-none" aria-hidden="true">
-    <%= render "shared/icon", name: "sparkle", css: "w-8 h-8" %>
-  </div>
+  <%# ── Footer ──────────────────────────────────────────────────────── %>
+  <footer class="flex items-center justify-between gap-x-4 px-6 py-3 text-xs font-mono">
+    <%= render "shared/integrity_indicator", inline: true %>
+    <%= link_to "Status", status_page_path, class: "py-3 text-secure-gray hover:text-trace-white transition-colors", rel: "noreferrer" %>
+  </footer>
 
 </div>
