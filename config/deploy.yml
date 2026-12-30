@@ -111,7 +111,7 @@ asset_path: /rails/public/assets
 #
 accessories:
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     host: <%= ENV['KAMAL_WEB_IP'] %>
     port: "127.0.0.1:6379:6379"
     options:
