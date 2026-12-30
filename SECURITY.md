@@ -42,6 +42,7 @@ nullroom.io is designed to minimize retained data and operator knowledge.
 - Peer-to-peer messaging: message payloads are exchanged via WebRTC DataChannels
 - Signaling relay only: server relays WebRTC signaling messages and does not decrypt message content
 - Ephemeral room state: room metadata is short-lived in Redis with TTL expiration
+- Rate limiting without stored IPs: Redis counters are keyed on an HMAC of the client IP, with a random in-memory key replaced every hour
 - Two-peer room cap: rooms are limited to 2 participants
 - Minimal production logging: production Rails logging and Thruster request logging are disabled
 

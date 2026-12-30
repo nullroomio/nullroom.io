@@ -85,7 +85,7 @@ No database writes for room or message data. The only server-side state is volat
 | `room:<uuid>` | 15 min | Room existence marker |
 | `room:<uuid>:count` | 16 min | Participant counter (max 2) |
 
-Both keys auto-expire. When a peer disconnects, the other peer's UI is immediately scrubbed and the room can optionally be destroyed in Redis on the spot.
+Both keys auto-expire. Rate limit counters also live in Redis for about a minute, keyed on an HMAC of the client IP (random in-memory key, replaced hourly), never on the IP itself. When a peer disconnects, the other peer's UI is immediately scrubbed and the room can optionally be destroyed in Redis on the spot.
 
 ---
 

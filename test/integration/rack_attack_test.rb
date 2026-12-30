@@ -75,7 +75,48 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "stores an HMAC of the ip, never the ip itself" do
+    get "/", env: { "REMOTE_ADDR" => "203.0.113.7" }
+
+    assert_equal 1, stored_keys.size
+    assert_match(/:landing_page:\h{64}\z/, stored_keys.first)
+    assert_not_includes stored_keys.first, "203.0.113.7"
+  end
+
+  test "counts each ip separately" do
+    2.times { get "/", env: { "REMOTE_ADDR" => "203.0.113.7" } }
+    get "/", env: { "REMOTE_ADDR" => "203.0.113.8" }
+
+    assert_equal 2, stored_keys.size
+  end
+
+  test "ip hash is stable within the hour and changes with the next one" do
+    hasher = RateLimitIpHasher.new
+
+    travel_to Time.utc(2026, 1, 1, 10, 0, 0)
+    first = hasher.call("203.0.113.7")
+    travel_to Time.utc(2026, 1, 1, 10, 59, 59)
+    assert_equal first, hasher.call("203.0.113.7")
+    travel_to Time.utc(2026, 1, 1, 11, 0, 0)
+    assert_not_equal first, hasher.call("203.0.113.7")
+  end
+
+  test "ip hash differs between processes" do
+    assert_not_equal RateLimitIpHasher.new.call("203.0.113.7"), RateLimitIpHasher.new.call("203.0.113.7")
+  end
+
+  test "every throttle period divides the key rotation" do
+    Rack::Attack.throttles.each_value do |throttle|
+      assert_equal 0, RateLimitIpHasher::ROTATION_SECONDS % throttle.period, throttle.name
+    end
+  end
+
   private
+
+  # MemoryStore has no public way to list its keys.
+  def stored_keys
+    Rack::Attack.cache.store.instance_variable_get(:@data).keys
+  end
 
   def with_stubbed_redis
     original = REDIS

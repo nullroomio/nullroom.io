@@ -33,7 +33,7 @@
           </div>
           <div class="glass px-4 py-3 flex flex-col sm:flex-row sm:gap-4">
             <dt class="text-xs font-mono text-status-blue shrink-0 sm:w-40">IP Addresses</dt>
-            <dd class="text-sm text-secure-gray mt-1 sm:mt-0">Server logging is entirely disabled in production. IP addresses are only briefly held in volatile memory to rate-limit and prevent abuse, but are never written to any persistent storage.</dd>
+            <dd class="text-sm text-secure-gray mt-1 sm:mt-0">Server logging is entirely disabled in production. To rate-limit and prevent abuse, we briefly keep a keyed hash of your IP address in volatile memory, not the address itself. The key is replaced every hour, and nothing is written to any persistent storage.</dd>
           </div>
           <div class="glass px-4 py-3 flex flex-col sm:flex-row sm:gap-4">
             <dt class="text-xs font-mono text-status-blue shrink-0 sm:w-40">Cookies</dt>

@@ -117,8 +117,8 @@ accessories:
     options:
       log-driver: "none"
     # Memory only: no RDB snapshots, no append-only file, no data volume. Rooms,
-    # payment sessions, receipt claims and the rate limiter's IP keys must not
-    # outlive their TTLs on disk. A restart empties Redis.
+    # payment sessions, receipt claims and rate limit counters must not outlive
+    # their TTLs on disk. A restart empties Redis.
     cmd: "redis-server --save '' --appendonly no --logfile /dev/null --loglevel warning"
 
   # Tor SOCKS proxy for outbound anonymized traffic.
