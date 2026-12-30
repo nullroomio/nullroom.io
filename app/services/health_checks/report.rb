@@ -13,7 +13,7 @@ module HealthChecks
   # volume never drives TURN allocations, Tor round-trips or TLS handshakes.
   #
   # The cached report keeps reason codes and details for operators
-  # (`redis-cli get status:report`); the public page and JSON show states only.
+  # (`redis-cli get status:report`, after AUTH); the public page and JSON show states only.
   #
   # Critical components (rooms can't work without them) make the overall state
   # "down"; anything else that isn't ok makes it "degraded".

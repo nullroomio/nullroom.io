@@ -119,7 +119,13 @@ accessories:
     # Memory only: no RDB snapshots, no append-only file, no data volume. Rooms,
     # payment sessions, receipt claims and rate limit counters must not outlive
     # their TTLs on disk. A restart empties Redis.
-    cmd: "redis-server --save '' --appendonly no --logfile /dev/null --loglevel warning"
+    #
+    # Without REDIS_PASSWORD the container refuses to start, rather than running open.
+    # docker-entrypoint.sh is what drops root to the redis user; `sh -c` would skip it.
+    env:
+      secret:
+        - REDIS_PASSWORD
+    cmd: sh -c 'exec docker-entrypoint.sh redis-server --requirepass "${REDIS_PASSWORD:?}" --save "" --appendonly no --logfile /dev/null --loglevel warning'
 
   # Tor SOCKS proxy for outbound anonymized traffic.
   tor:
